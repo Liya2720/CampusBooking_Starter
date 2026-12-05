@@ -16,7 +16,14 @@ import java.util.Map;
 public final class BookingService {
     private final List<Room> rooms;
 
-    // 1. ИЗМЕНЕНО: Вместо LegacyTimetableApi теперь используем наш интерфейс
+    private final List<BookingListener> listeners = new ArrayList<>();
+
+    // Метод для добавления нового подписчика
+    public void addListener(BookingListener listener) {
+        listeners.add(listener);
+    }
+
+    // Вместо LegacyTimetableApi теперь используем интерфейс
     private final ScheduleProvider scheduleProvider;
 
     private final List<Booking> bookings = new ArrayList<>();
@@ -24,7 +31,7 @@ public final class BookingService {
 
     private final Map<EventType, RoomSelectionStrategy> strategies = new HashMap<>();
 
-    // 2. ИЗМЕНЕНО: В конструктор передаем ScheduleProvider
+    // передаем ScheduleProvider
     public BookingService(List<Room> rooms, ScheduleProvider scheduleProvider) {
         this.rooms = List.copyOf(rooms);
         this.scheduleProvider = scheduleProvider;
@@ -53,8 +60,10 @@ public final class BookingService {
 
         Booking booking = new Booking(nextId++, candidates.get(0), request);
         bookings.add(booking);
-        System.out.println("[notification] Confirmed " + booking.id()
-                + " for " + request.organizer());
+        // Оповещаем всех подписчиков
+        for (BookingListener listener : listeners) {
+            listener.onBooked(booking);
+        }
         return booking;
     }
 
@@ -62,7 +71,10 @@ public final class BookingService {
         for (int i = 0; i < bookings.size(); i++) {
             if (bookings.get(i).id() == bookingId) {
                 Booking removed = bookings.remove(i);
-                System.out.println("[notification] Cancelled " + removed.id());
+                // Оповещаем всех подписчиков
+                for (BookingListener listener : listeners) {
+                    listener.onCancelled(removed);
+                }
                 return true;
             }
         }
