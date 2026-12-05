@@ -2,17 +2,19 @@ package ru.edu.campus;
 
 import ru.edu.campus.data.DemoData;
 import ru.edu.campus.external.LegacyTimetableApi;
+import ru.edu.campus.external.ModernTimetableApi;
 import ru.edu.campus.model.BookingRequest;
 import ru.edu.campus.model.EventType;
 import ru.edu.campus.service.BookingService;
 import ru.edu.campus.service.LegacyScheduleAdapter;
+import ru.edu.campus.service.ModernScheduleAdapter;
 import ru.edu.campus.service.ReceiptFormatter;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
 public final class App {
     public static void main(String[] args) {
-        BookingService bookingService = new BookingService(DemoData.rooms(), new LegacyScheduleAdapter(new LegacyTimetableApi()));
+        BookingService bookingService = new BookingService(DemoData.rooms(), new ModernScheduleAdapter(new ModernTimetableApi()));
         ReceiptFormatter formatter = new ReceiptFormatter();
         LocalDate day = LocalDate.of(2026, 12, 1);
 
