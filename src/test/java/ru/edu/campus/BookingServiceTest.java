@@ -4,10 +4,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.edu.campus.data.DemoData;
 import ru.edu.campus.external.LegacyTimetableApi;
+import ru.edu.campus.external.ModernTimetableApi;
 import ru.edu.campus.model.Booking;
 import ru.edu.campus.model.BookingRequest;
 import ru.edu.campus.model.EventType;
 import ru.edu.campus.service.BookingService;
+import ru.edu.campus.service.LegacyScheduleAdapter;
+import ru.edu.campus.service.ModernScheduleAdapter;
 import ru.edu.campus.service.ReceiptFormatter;
 
 import java.time.LocalDate;
@@ -21,7 +24,7 @@ class BookingServiceTest {
 
     @BeforeEach
     void prepare() {
-        service = new BookingService(DemoData.rooms(), new LegacyTimetableApi());
+        service = new BookingService(DemoData.rooms(), new LegacyScheduleAdapter(new LegacyTimetableApi()));
     }
 
     private BookingRequest request(EventType type, int attendees, String start, String end) {
@@ -102,5 +105,34 @@ class BookingServiceTest {
 
         Booking booking = service.book(hybridRequest);
         assertEquals("E201", booking.room().id());
+    }
+    @Test
+    void modernApiReturnsSameResultAsLegacy() {
+        // Создаем второй сервис, но уже с новым API
+        BookingService modernService = new BookingService(
+                DemoData.rooms(),
+                new ModernScheduleAdapter(new ModernTimetableApi())
+        );
+
+        // Делаем одинаковый запрос через старый сервис (service) и новый (modernService)
+        Booking legacyBooking = service.book(request(EventType.LECTURE, 25, "09:30", "10:00"));
+        Booking modernBooking = modernService.book(request(EventType.LECTURE, 25, "09:30", "10:00"));
+
+        // Проверяем, что выбралась одна и та же комната
+        assertEquals(legacyBooking.room().id(), modernBooking.room().id());
+        assertEquals("E201", modernBooking.room().id()); // Ожидаем E201, так как A101 занята
+    }
+
+    @Test
+    void modernApiBlocksRoomCorrectly() {
+        // Проверяем, что новый API тоже видит занятость A101 в 09:00-10:30
+        BookingService modernService = new BookingService(
+                DemoData.rooms(),
+                new ModernScheduleAdapter(new ModernTimetableApi())
+        );
+
+        BookingRequest request = request(EventType.LECTURE, 25, "11:00", "12:00");
+        Booking booking = modernService.book(request);
+        assertEquals("A101", booking.room().id());
     }
 }

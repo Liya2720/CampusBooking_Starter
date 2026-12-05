@@ -1,35 +1,33 @@
 package ru.edu.campus.service;
-import ru.edu.campus.service.RoomSelectionStrategy;
-import ru.edu.campus.external.LegacyTimetableApi;
+
+import ru.edu.campus.external.ScheduleSlot;
 import ru.edu.campus.model.Booking;
 import ru.edu.campus.model.BookingRequest;
 import ru.edu.campus.model.EventType;
 import ru.edu.campus.model.Room;
-import ru.edu.campus.model.RoomType;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 
-/**
- * Deliberately monolithic starter implementation.
- * It behaves correctly for the existing scenarios, but changing requirements is painful.
- * Students should diagnose the responsibilities themselves.
- */
 public final class BookingService {
     private final List<Room> rooms;
-    private final LegacyTimetableApi legacyApi;
+
+    // 1. ИЗМЕНЕНО: Вместо LegacyTimetableApi теперь используем наш интерфейс
+    private final ScheduleProvider scheduleProvider;
+
     private final List<Booking> bookings = new ArrayList<>();
     private long nextId = 1;
 
     private final Map<EventType, RoomSelectionStrategy> strategies = new HashMap<>();
 
-    public BookingService(List<Room> rooms, LegacyTimetableApi legacyApi) {
+    // 2. ИЗМЕНЕНО: В конструктор передаем ScheduleProvider
+    public BookingService(List<Room> rooms, ScheduleProvider scheduleProvider) {
         this.rooms = List.copyOf(rooms);
-        this.legacyApi = legacyApi;
+        this.scheduleProvider = scheduleProvider;
 
         strategies.put(EventType.LECTURE, new LectureStrategy());
         strategies.put(EventType.EXAM, new ExamStrategy());
@@ -37,26 +35,26 @@ public final class BookingService {
         strategies.put(EventType.HYBRID, new HybridStrategy());
     }
 
-public Booking book(BookingRequest request) {
-    RoomSelectionStrategy strategy = strategies.get(request.type());
-    if (strategy == null) {
-        throw new UnsupportedOperationException("Event type not supported: " + request.type());
-    }
-
-    List<Room> candidates = new ArrayList<>();
-    for (Room room : rooms) {
-        //вместо if/else вызываем стратегию
-        if (strategy.isSuitable(room, request) && isFree(room, request)) {
-            candidates.add(room);
+    public Booking book(BookingRequest request) {
+        RoomSelectionStrategy strategy = strategies.get(request.type());
+        if (strategy == null) {
+            throw new UnsupportedOperationException("Event type not supported: " + request.type());
         }
-    }
+
+        List<Room> candidates = new ArrayList<>();
+        for (Room room : rooms) {
+            if (strategy.isSuitable(room, request) && isFree(room, request)) {
+                candidates.add(room);
+            }
+        }
+
         candidates.sort(Comparator.comparingInt(Room::capacity));
         if (candidates.isEmpty()) throw new IllegalStateException("No suitable room available");
 
         Booking booking = new Booking(nextId++, candidates.get(0), request);
         bookings.add(booking);
         System.out.println("[notification] Confirmed " + booking.id()
-            + " for " + request.organizer());
+                + " for " + request.organizer());
         return booking;
     }
 
@@ -75,23 +73,23 @@ public Booking book(BookingRequest request) {
         return List.copyOf(bookings);
     }
 
+    // 3. ИЗМЕНЕНО: Метод isFree полностью переписан
     private boolean isFree(Room room, BookingRequest request) {
-        // Legacy vendor returns text, but the service knows its format and parses it here.
-        Map<String, String> occupied = legacyApi.loadBusyHours(request.date().toString());
-        String text = occupied.getOrDefault(room.id(), "");
-        if (!text.isBlank()) {
-            for (String interval : text.split(";")) {
-                String[] parts = interval.trim().split("-");
-                LocalTime start = LocalTime.parse(parts[0]);
-                LocalTime end = LocalTime.parse(parts[1]);
-                if (overlap(request.start(), request.end(), start, end)) return false;
+        // Получаем слоты через наш новый интерфейс (адаптер)
+        List<ScheduleSlot> busySlots = scheduleProvider.getBusySlots(room.id(), request.date());
+
+        for (ScheduleSlot slot : busySlots) {
+            if (overlap(request.start(), request.end(), slot.start(), slot.end())) {
+                return false;
             }
         }
+
+        // Проверка внутренних бронирований (без изменений)
         for (Booking current : bookings) {
             if (current.room().id().equals(room.id())
                     && current.request().date().equals(request.date())
                     && overlap(request.start(), request.end(),
-                               current.request().start(), current.request().end())) {
+                    current.request().start(), current.request().end())) {
                 return false;
             }
         }
@@ -100,7 +98,6 @@ public Booking book(BookingRequest request) {
 
     private boolean overlap(LocalTime firstStart, LocalTime firstEnd,
                             LocalTime secondStart, LocalTime secondEnd) {
-        // Intervals are half-open: [start, end). Adjacent events do not collide.
         return firstStart.isBefore(secondEnd) && secondStart.isBefore(firstEnd);
     }
 }
