@@ -1,5 +1,5 @@
 package ru.edu.campus.service;
-
+import ru.edu.campus.service.RoomSelectionStrategy;
 import ru.edu.campus.external.LegacyTimetableApi;
 import ru.edu.campus.model.Booking;
 import ru.edu.campus.model.BookingRequest;
@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 
 /**
  * Deliberately monolithic starter implementation.
@@ -24,30 +25,31 @@ public final class BookingService {
     private final List<Booking> bookings = new ArrayList<>();
     private long nextId = 1;
 
+    private final Map<EventType, RoomSelectionStrategy> strategies = new HashMap<>();
+
     public BookingService(List<Room> rooms, LegacyTimetableApi legacyApi) {
         this.rooms = List.copyOf(rooms);
         this.legacyApi = legacyApi;
+
+        strategies.put(EventType.LECTURE, new LectureStrategy());
+        strategies.put(EventType.EXAM, new ExamStrategy());
+        strategies.put(EventType.LAB, new LabStrategy());
+        strategies.put(EventType.HYBRID, new HybridStrategy());
     }
 
-    public Booking book(BookingRequest request) {
-        List<Room> candidates = new ArrayList<>();
-        for (Room room : rooms) {
-            boolean suitable;
-            if (request.type() == EventType.LECTURE) {
-                suitable = room.type() == RoomType.LECTURE_HALL
-                    && room.projector() && room.capacity() >= request.attendees();
-            } else if (request.type() == EventType.EXAM) {
-                suitable = room.type() == RoomType.LECTURE_HALL
-                    && room.capacity() >= request.attendees() * 2L;
-            } else if (request.type() == EventType.LAB) {
-                suitable = room.type() == RoomType.COMPUTER_LAB
-                    && room.capacity() >= request.attendees();
-            } else {
-                throw new UnsupportedOperationException("Event type not supported: " + request.type());
-            }
+public Booking book(BookingRequest request) {
+    RoomSelectionStrategy strategy = strategies.get(request.type());
+    if (strategy == null) {
+        throw new UnsupportedOperationException("Event type not supported: " + request.type());
+    }
 
-            if (suitable && isFree(room, request)) candidates.add(room);
+    List<Room> candidates = new ArrayList<>();
+    for (Room room : rooms) {
+        //вместо if/else вызываем стратегию
+        if (strategy.isSuitable(room, request) && isFree(room, request)) {
+            candidates.add(room);
         }
+    }
         candidates.sort(Comparator.comparingInt(Room::capacity));
         if (candidates.isEmpty()) throw new IllegalStateException("No suitable room available");
 

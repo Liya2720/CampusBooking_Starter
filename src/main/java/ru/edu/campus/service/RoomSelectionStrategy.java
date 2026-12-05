@@ -1,4 +1,4 @@
-package ru.edu.campus.service.strategy;
+package ru.edu.campus.service;
 
 import ru.edu.campus.model.BookingRequest;
 import ru.edu.campus.model.Room;

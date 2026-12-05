@@ -7,7 +7,7 @@ import ru.edu.campus.model.RoomType;
 public class HybridStrategy implements RoomSelectionStrategy {
     @Override
     public boolean isSuitable(Room room, BookingRequest request) {
-        return room.type() != RoomType.COMPUTER_CLASS
+        return room.type() != RoomType.COMPUTER_LAB
                 && room.projector()
                 && room.videoSystem()
                 && room.capacity() >= request.attendees();
