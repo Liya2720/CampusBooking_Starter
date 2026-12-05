@@ -5,6 +5,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface ScheduleProvider {
-    // Возвращает список занятых слотов для конкретной комнаты на конкретную дату
+    //Список занятых слотов
     List<ScheduleSlot> getBusySlots(String roomId, LocalDate date);
 }

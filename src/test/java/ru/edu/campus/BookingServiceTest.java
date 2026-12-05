@@ -108,7 +108,7 @@ class BookingServiceTest {
     }
     @Test
     void modernApiReturnsSameResultAsLegacy() {
-        // Создаем второй сервис, но уже с новым API
+        //второй сервис
         BookingService modernService = new BookingService(
                 DemoData.rooms(),
                 new ModernScheduleAdapter(new ModernTimetableApi())
@@ -125,7 +125,6 @@ class BookingServiceTest {
 
     @Test
     void modernApiBlocksRoomCorrectly() {
-        // Проверяем, что новый API тоже видит занятость A101 в 09:00-10:30
         BookingService modernService = new BookingService(
                 DemoData.rooms(),
                 new ModernScheduleAdapter(new ModernTimetableApi())

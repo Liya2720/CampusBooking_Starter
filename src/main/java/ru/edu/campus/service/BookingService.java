@@ -85,7 +85,6 @@ public final class BookingService {
         return List.copyOf(bookings);
     }
 
-    // 3. ИЗМЕНЕНО: Метод isFree полностью переписан
     private boolean isFree(Room room, BookingRequest request) {
         // Получаем слоты через наш новый интерфейс (адаптер)
         List<ScheduleSlot> busySlots = scheduleProvider.getBusySlots(room.id(), request.date());
